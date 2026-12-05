@@ -31,6 +31,26 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="NVDA Market Intelligence", version="1.0", lifespan=lifespan)
 
 
+@app.get("/")
+def root():
+    """Landing page: what this service is and where to look."""
+    return {
+        "service": "NVDA Market Intelligence - autonomous next-session direction forecaster",
+        "roll_no": settings.roll_no,
+        "mode": settings.data_mode,
+        "agent": agent.status(),
+        "endpoints": {
+            "/health": "process liveness",
+            "/ready": "model loaded and ready (503 otherwise)",
+            "/prediction/latest": "last attempted prediction envelope (404 before first event)",
+            "/agent/status": "agent state, last event, model version, drift flag, last receipt",
+            "/metrics": "Prometheus metrics (predictions, validation failures, drift, retrains, latency)",
+            "/docs": "interactive API documentation",
+        },
+        "repository": "https://github.com/Quttoshi/nvda-21I-2525",
+    }
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "roll_no": settings.roll_no}
