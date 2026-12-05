@@ -1,0 +1,38 @@
+# Local replay rehearsal against the contract mock (development only):
+#   docker compose -f compose.yaml -f compose.mock.yaml up --build -d
+# Uses separate state/evidence so it never pollutes the real replay state.
+services:
+  app:
+    environment:
+      DATA_MODE: replay
+      MARKET_API_URL: http://mock-market:9000
+      MARKET_API_TOKEN: mock-token
+      SESSION_ID: mock-01
+    volumes:
+      - app_state_mock:/state
+      - ./evidence/mock_replay:/evidence
+    depends_on:
+      - mlflow
+      - mock-market
+
+  mock-market:
+    image: nvda-app:local
+    entrypoint: ["uvicorn", "--factory", "nvda.mock_server:from_env", "--host", "0.0.0.0", "--port", "9000"]
+    command: []
+    environment:
+      MOCK_CSV: /data/nvda.csv
+      MOCK_TOKEN: mock-token
+      MOCK_SESSION: mock-01
+      MOCK_WARMUP: "1200"
+      MOCK_EVENTS: "40"
+      MOCK_SCENARIO: mixed
+      MOCK_EVENT_SECONDS: "8"
+      MOCK_WAIT_SECONDS: "60"
+      MOCK_DEADLINE_SECONDS: "90"
+    volumes:
+      - ./data:/data:ro
+    ports:
+      - "9000:9000"
+
+volumes:
+  app_state_mock:

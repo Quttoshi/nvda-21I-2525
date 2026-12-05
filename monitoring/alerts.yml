@@ -1,0 +1,32 @@
+groups:
+  - name: nvda
+    rules:
+      - alert: NVDADataValidationFailures
+        expr: increase(nvda_data_validation_failures_total[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "NVDA snapshot contained invalid bars"
+          description: "{{ $value | printf \"%.0f\" }} invalid bars in the last 15m (data-quality issue; unsafe rows rejected)."
+      - alert: NVDADriftDetected
+        expr: nvda_drift_detected == 1
+        labels: {severity: warning}
+        annotations:
+          summary: "NVDA drift/bias detected"
+          description: "KS/performance drift detected; automatic retraining was triggered."
+      - alert: NVDASubmissionFailures
+        expr: increase(nvda_submission_failures_total[15m]) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "NVDA prediction submission attempts failing"
+          description: "{{ $value | printf \"%.0f\" }} failed submission attempts in 15m."
+      - alert: NVDACandidateRejected
+        expr: increase(nvda_model_retrains_total{outcome=~"rejected|failed"}[30m]) > 0
+        labels: {severity: info}
+        annotations:
+          summary: "Retraining candidate rejected or failed; incumbent kept serving"
+      - alert: NVDAAppDown
+        expr: up{job="nvda-app"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "NVDA service is not reachable by Prometheus"
