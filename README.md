@@ -30,7 +30,15 @@ The dataset is versioned with DVC, using a remote packaged inside the repo at `d
 - If `data/nvda.csv` is missing, the container restores it from the packaged cache on its own.
 - Snapshot v1 (`data-v1`, through 2017-06-30) and snapshot v2 (`data-v2`, full history) are git tags.
 
-## Hosted live-replay deployment (Azure VM)
+## Live deployment
+**https://nvda-21i-2525.onrender.com**: [/health](https://nvda-21i-2525.onrender.com/health), [/ready](https://nvda-21i-2525.onrender.com/ready), [/agent/status](https://nvda-21i-2525.onrender.com/agent/status), [/metrics](https://nvda-21i-2525.onrender.com/metrics), [/docs](https://nvda-21i-2525.onrender.com/docs)
+
+- Hosted on Render's free tier from this repository's `Dockerfile`, in replay mode. The instructor API settings are `REPLACE_*` placeholders, set as Render environment variables.
+- While the placeholders are set, `/agent/status` shows `state: API_ERROR`. That's expected.
+- To start the replay: replace `MARKET_API_URL`, `MARKET_API_TOKEN` and `SESSION_ID` under Render → Environment, then save. Render redeploys automatically.
+- Free-tier limits: the instance sleeps after 15 minutes without traffic (the first request after that takes about 50 s), and its storage resets on restart. The complete stack (MLflow, Prometheus, Grafana, Alertmanager) runs with `docker compose` as described below.
+
+## Hosted live-replay deployment (Azure VM, alternative)
 The service runs on an always-on Azure VM (Ubuntu 24.04, 2 vCPU / 4 GB) with the same `docker compose` stack:
 
 | What | URL |
