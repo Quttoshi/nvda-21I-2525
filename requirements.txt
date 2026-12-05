@@ -1,0 +1,12 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pandas==2.2.3
+numpy==2.2.1
+scikit-learn==1.6.1
+scipy==1.15.1
+joblib==1.4.2
+requests==2.32.3
+prometheus-client==0.21.1
+mlflow-skinny==2.19.0
+httpx==0.28.1
+pytest==8.3.4
