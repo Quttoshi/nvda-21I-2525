@@ -21,7 +21,7 @@ Decisions so far:
 - Publish images to GHCR using the built-in `GITHUB_TOKEN`.
 - Skip the Kubernetes bonus.
 - Slack webhook: not set up yet (step 0).
-- Roll number: the user will provide it. Placeholder `<ROLL_NO>` until then. Repo name is `nvda-<ROLL_NO>`.
+- Roll number: the user will provide it. Placeholder `21I-2525` until then. Repo name is `nvda-21I-2525`.
 
 The 3-hour budget leaves about 60 minutes of the 240-minute lab for the individual `challenge.md` exercise and slack.
 
@@ -111,7 +111,7 @@ README.md PLAN.md DECISIONS.md challenge.md prompts.jsonl submission.json eviden
 ## Timeline (~175 min)
 | Time | Phase | Output | Commit |
 |---|---|---|---|
-| 0–10 | Setup | `git init`; NVDA rows extracted to `data/nvda.csv`; **PLAN.md committed first**; GitHub repo `nvda-<ROLL_NO>` created and pushed; Slack: create a free workspace, add the Incoming Webhooks app, put the webhook in `.env` (gitignored) | "Initial plan" |
+| 0–10 | Setup | `git init`; NVDA rows extracted to `data/nvda.csv`; **PLAN.md committed first**; GitHub repo `nvda-21I-2525` created and pushed; Slack: create a free workspace, add the Incoming Webhooks app, put the webhook in `.env` (gitignored) | "Initial plan" |
 | 10–40 | Data + ML | `config/policy/data/features/train/registry`, MLflow logging, `model_manifest.json`; tests for validation, leakage and promotion | 2–3 commits |
 | 40–75 | Agent | `client/store/evidence/drift/agent/metrics/api`; `mock_server` with scenarios; `test_contract`, `test_duplicates`, `test_agent_e2e` passing locally in a venv | 2–3 commits |
 | 75–100 | Containers | Dockerfile, compose with all services, Makefile (`make test`, `make train`, `make evidence`); `docker compose up --build -d` boots; `/ready` = 200; MLflow UI shows run 1 | 1–2 commits |

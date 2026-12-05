@@ -1,0 +1,53 @@
+{
+  "captured_at_utc": "2026-12-05T06:52:54Z",
+  "note": "Redacted: webhook URL is never stored; Alertmanager reads it from SLACK_WEBHOOK_URL via a tmpfs file. Delivery confirmed by the student in the Slack channel.",
+  "alertmanager_slack_counters": {
+    "alertmanager_notifications_failed_total{integration=\"slack\",reason=\"clientError\"}": 0.0,
+    "alertmanager_notifications_failed_total{integration=\"slack\",reason=\"contextCanceled\"}": 0.0,
+    "alertmanager_notifications_failed_total{integration=\"slack\",reason=\"contextDeadlineExceeded\"}": 0.0,
+    "alertmanager_notifications_failed_total{integration=\"slack\",reason=\"other\"}": 0.0,
+    "alertmanager_notifications_failed_total{integration=\"slack\",reason=\"serverError\"}": 0.0,
+    "alertmanager_notifications_total{integration=\"slack\"}": 6.0
+  },
+  "alertmanager_active_alerts": [
+    {
+      "alertname": "NVDASubmissionFailures",
+      "severity": "critical",
+      "startsAt": "2026-12-05T06:43:04.169Z",
+      "receiver": "slack",
+      "summary": "NVDA prediction submission attempts failing"
+    },
+    {
+      "alertname": "NVDADataValidationFailures",
+      "severity": "warning",
+      "startsAt": "2026-12-05T06:43:04.169Z",
+      "receiver": "slack",
+      "summary": "NVDA snapshot contained invalid bars"
+    },
+    {
+      "alertname": "NVDACandidateRejected",
+      "severity": "info",
+      "startsAt": "2026-12-05T06:43:04.169Z",
+      "receiver": "slack",
+      "summary": "Retraining candidate rejected or failed; incumbent kept serving"
+    }
+  ],
+  "prometheus_firing_rules": [
+    {
+      "alertname": "NVDADataValidationFailures",
+      "state": "firing",
+      "activeAt": "2026-12-05T06:43:04.169990439Z"
+    },
+    {
+      "alertname": "NVDASubmissionFailures",
+      "state": "firing",
+      "activeAt": "2026-12-05T06:43:04.169990439Z"
+    },
+    {
+      "alertname": "NVDACandidateRejected",
+      "state": "firing",
+      "activeAt": "2026-12-05T06:43:04.169990439Z"
+    }
+  ],
+  "trigger": "compose mock rehearsal (evidence/mock_replay): malformed bars, volatility shift, rejected candidates"
+}
