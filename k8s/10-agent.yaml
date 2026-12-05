@@ -1,0 +1,70 @@
+# The decision-making agent. Exactly ONE replica: several agents would race to submit
+# the same event. Recreate strategy guarantees the old pod is gone before the new one
+# starts (no two agents during a rollout). State (models, SQLite receipts) is persistent.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nvda-agent
+  namespace: nvda
+  labels: {app: nvda, role: agent}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: nvda, role: agent}
+  template:
+    metadata:
+      labels: {app: nvda, role: agent}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/quttoshi/nvda-21i-2525:latest
+          ports:
+            - containerPort: 8000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: nvda-config
+            - secretRef:
+                name: nvda-secrets
+                optional: true
+          volumeMounts:
+            - {name: state, mountPath: /state}
+            - {name: evidence, mountPath: /evidence}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          startupProbe:          # bootstrap training can take a while on first start
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:        # 503 until a model is loaded
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+      volumes:
+        - name: state
+          persistentVolumeClaim: {claimName: nvda-state}
+        - name: evidence
+          persistentVolumeClaim: {claimName: nvda-evidence}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nvda-agent
+  namespace: nvda
+spec:
+  type: NodePort
+  selector: {app: nvda, role: agent}
+  ports:
+    - port: 8000
+      targetPort: http
+      nodePort: 30080

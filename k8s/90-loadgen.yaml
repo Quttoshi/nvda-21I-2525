@@ -1,0 +1,25 @@
+# Scaling demo: generates HTTP load on nvda-api so the HPA scales it out.
+# kubectl apply -f k8s/90-loadgen.yaml ; kubectl -n nvda delete job nvda-loadgen
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nvda-loadgen
+  namespace: nvda
+spec:
+  parallelism: 4
+  completions: 4
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: load
+          image: busybox:1.36
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              end=$(( $(date +%s) + 240 ))
+              while [ $(date +%s) -lt $end ]; do
+                wget -q -O /dev/null http://nvda-api.nvda.svc.cluster.local:8000/metrics
+                wget -q -O /dev/null http://nvda-api.nvda.svc.cluster.local:8000/prediction/latest
+              done

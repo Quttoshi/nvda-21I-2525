@@ -1,0 +1,89 @@
+# Stateless, horizontally scalable read API (health, readiness, metrics, latest local
+# prediction). Always offline: it never contacts the instructor API, so any number of
+# replicas is safe. Each pod restores the DVC snapshot and loads/trains its model locally.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nvda-api
+  namespace: nvda
+  labels: {app: nvda, role: api}
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: nvda, role: api}
+  template:
+    metadata:
+      labels: {app: nvda, role: api}
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/quttoshi/nvda-21i-2525:latest
+          ports:
+            - containerPort: 8000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: nvda-config
+          env:
+            - name: DATA_MODE       # forced offline regardless of the ConfigMap
+              value: offline
+          volumeMounts:
+            - {name: state, mountPath: /state}
+            - {name: evidence, mountPath: /evidence}
+          resources:
+            requests: {cpu: 200m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+      volumes:
+        - name: state
+          emptyDir: {}
+        - name: evidence
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nvda-api
+  namespace: nvda
+spec:
+  type: NodePort
+  selector: {app: nvda, role: api}
+  ports:
+    - port: 8000
+      targetPort: http
+      nodePort: 30081
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: nvda-api
+  namespace: nvda
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: nvda-api
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60

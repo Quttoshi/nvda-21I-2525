@@ -1,0 +1,17 @@
+# Non-secret runtime settings. Secrets (MARKET_API_TOKEN, SLACK_WEBHOOK_URL) go in the
+# nvda-secrets Secret, created from the command line and never committed (see k8s/README.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nvda-config
+  namespace: nvda
+data:
+  ROLL_NO: "21I-2525"
+  DATA_MODE: "offline"          # set to "replay" (plus the Secret) for the live session
+  DATASET_PATH: "/data/nvda.csv"   # missing in the pod -> entrypoint restores from the packaged DVC cache
+  MARKET_API_URL: ""
+  SESSION_ID: ""
+  POLL_SECONDS: "5"
+  BARS_LIMIT: "750"
+  EVIDENCE_PATH: "/evidence"
+  STATE_PATH: "/state"
