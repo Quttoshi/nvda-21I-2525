@@ -119,3 +119,13 @@ Agent `state` values reported by `/agent/status`:
 - **No guarantee of returns.** Data can be delayed or malformed, in which case the service abstains with a reason code.
 - Drift detection on 20-bar windows has limited power, and labels mature one day late.
 - See [DECISIONS.md](DECISIONS.md) for the alternatives considered, the risks and the debugging history.
+
+## Drift dataset versions (DVC)
+These copies are made from `data-v2` by `scripts/make_drift_versions.py` with a fixed seed. `scripts/drift_versions_report.py` runs validation, drift detection and the retraining gate on each one and writes the results to `evidence/drift_versions.json`.
+
+| Version (git tag) | File | Change | Result |
+|---|---|---|---|
+| `drift-v3` | `data/drift/nvda_v3_volatility.csv` | daily moves ×4 over the last 60 sessions | **drift detected**: absolute-return KS 0.634 (p≈0), log-return KS 0.394 (p=0.004). The volatility test fires 14 sessions after the shift starts, and the retrained candidate passes the gate |
+| `drift-v6` | `data/drift/nvda_v6_malformed.csv` | null close, negative volume, duplicate date, low > high | **5 invalid rows rejected, no drift**. Malformed data is a data-quality issue, not drift |
+
+Clean `data-v2`: no drift (all p > 0.08).

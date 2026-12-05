@@ -1,0 +1,5 @@
+outs:
+- md5: 5d12f4ac5dd19b11ae7cc53f5a5f4a78
+  size: 56717
+  hash: md5
+  path: nvda_v6_malformed.csv
