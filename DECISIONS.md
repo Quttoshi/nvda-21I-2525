@@ -70,7 +70,19 @@ Coverage is 100% offline. **Honest reading:** the model's skill over the baselin
 1. **Future data in history.** The end-to-end test used a CSV that went past the mock's replay start. The agent kept those later CSV bars, so the model's cutoff was after `as_of` and the mock rejected the payload with 422. *Fix:* cut history at the newest visible snapshot date, retrain when the cutoff is later than `as_of`, and send null model fields in that abstention. Covered by `test_payload_contract_and_one_decision_per_event`.
 2. **False drift from malformed rows.** `test_malformed_rows_do_not_count_as_drift` failed with an absolute-return KS p-value of 0.0005, because removing 7 of the last 20 bars produced multi-day returns. *Fix:* drop any return that spans a removed date.
 3. **Test oversight.** The first version of the bootstrap-fallback test also made the α = 0 fallback fail its gate. *Fix:* simulate an unskilled model by patching the gate, not the thresholds.
-4. **DVC remote path.** DVC stores a relative remote URL relative to `.dvc/config`, so `../dvc_store` resolved outside the repo. *Fix:* `dvc remote modify packaged url dvc_store`.
+4. **MLflow startup race.** On the first compose boot, run 1 went to the local file-store fallback because the app trained before the MLflow server accepted connections. *Fix:* wait up to 60 s for `/health` before falling back, and add a compose healthcheck.
+5. **Current model with a cutoff after `as_of`.** Found in the compose rehearsal against the mock; logs are in `evidence/mock_replay_run1_bugs/`. The dev CSV extends past the replay start, so the model trained on the CSV:
+   - was used as the gate incumbent on rows it had already trained on, which caused the warm-up candidate to be rejected
+   - made "new labels since cutoff" always 0, so retraining stayed BLOCKED forever
+   - had its `trained_through` copied into INVALID_DATA abstentions, so the server rejected 3 of 10 events with 422
+
+   *Fix:* a model with `trained_through > as_of` is never served, never used as an incumbent, and its fields are never sent. Covered by `test_overlapping_dev_csv_warmup_retrains_and_every_event_accepted`. Rehearsal run 2 (`evidence/mock_replay/`):
+   - 40/40 events accepted
+   - 3 correct INVALID_DATA abstentions
+   - 6 drift-triggered retrains: 4 promoted, 4 rejected
+   - 243/243 evidence posts accepted
+   - a restart partway through did not change any accepted decision
+6. **DVC remote path.** DVC stores a relative remote URL relative to `.dvc/config`, so `../dvc_store` resolved outside the repo. *Fix:* `dvc remote modify packaged url dvc_store`.
 
 ## 8. Risks and commercial limitations
 - Next-day direction is close to random, and skill over the baseline is small and may not last. **No guarantee of returns. Not investment advice. No trading.**

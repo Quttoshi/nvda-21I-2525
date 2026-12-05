@@ -146,3 +146,6 @@ README.md PLAN.md DECISIONS.md challenge.md prompts.jsonl submission.json eviden
 
 ## Plan evolution log
 - v1 (initial): plan above, committed before any code.
+- v2: DVC was moved before the container build, because the Dockerfile copies the packaged DVC cache so the image can restore data on its own.
+- v3: added `compose.mock.yaml`, an isolated rehearsal stack, after realising the mock should run under the real compose network and not only in pytest. The rehearsal found 3 bugs that unit tests missed (see DECISIONS §7.5).
+- v4: the MLflow healthcheck and wait were added after the first boot logged run 1 to the local fallback store.
