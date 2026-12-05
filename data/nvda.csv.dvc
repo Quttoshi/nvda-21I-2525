@@ -1,0 +1,5 @@
+outs:
+- md5: e8280a7f6db1cec63bbea475759bb457
+  size: 48084
+  hash: md5
+  path: nvda.csv
