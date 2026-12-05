@@ -1,0 +1,104 @@
+# NVDA Market Intelligence — runs on its own
+
+Every completed NVDA trading session, this service estimates **P(next close > today's close)** and submits it to the instructor API without anyone running anything. It also:
+- validates the data it receives
+- detects drift and bias
+- retrains when drift is found, behind a fixed quality gate
+- monitors itself, alerting to Slack
+
+The output is a simulated research signal. **It is not investment advice and makes no trades.**
+
+## Quick start
+```bash
+cp .env.example .env            # instructor supplies ROLL_NO / MARKET_API_* / SESSION_ID for replay
+docker compose up --build -d    # app :8000, MLflow :5000, Prometheus :9090, Alertmanager :9093, Grafana :3000
+curl localhost:8000/health
+curl localhost:8000/ready
+```
+- **Offline** (`DATA_MODE=offline`) uses only the CSV at `DATASET_PATH` and never contacts the instructor API.
+- **Replay** (`DATA_MODE=replay`) starts the listener automatically when the container starts. It refuses to start with a clear error if `MARKET_API_URL`, `MARKET_API_TOKEN` or `SESSION_ID` is missing.
+
+| Command | What it does |
+|---|---|
+| `docker compose exec app make test` | full pytest suite (data quality, leakage, contract, duplicates, promotion/fallback, drift, agent end-to-end) |
+| `docker compose exec app make train` | trains on the currently visible data (dev CSV offline, merged replay history in replay), applies the gate, promotes or rejects |
+| `docker compose exec app make evidence` | exports the model manifest, registry history and MLflow runs to `evidence/` |
+| `docker compose -f compose.yaml -f compose.mock.yaml up --build -d` | **local replay rehearsal** against the contract mock (malformed rows and a volatility shift). Uses its own volume and `evidence/mock_replay/` |
+
+The dataset is versioned with DVC, using a remote packaged inside the repo at `dvc_store/`:
+- To restore it: `dvc pull`.
+- If `data/nvda.csv` is missing, the container restores it from the packaged cache on its own.
+- Snapshot v1 (`data-v1`, through 2017-06-30) and snapshot v2 (`data-v2`, full history) are git tags.
+
+## Architecture
+```
+              +-------------------- app container (:8000) ---------------------+
+ instructor   |  agent thread: poll /v1/session -> FETCH -> VALIDATE -> settle  |
+ API  <------>|  labels -> DRIFT_CHECK -> [RETRAIN thread] -> PREDICT/ABSTAIN   |
+ (HTTPS GET   |  -> SUBMIT (SQLite: persist-then-send, receipts)               |
+  polling)    |  evidence thread: outbox -> POST /v1/agent-events              |
+              |  FastAPI: /health /ready /prediction/latest /metrics           |
+              |           /agent/status                                        |
+              |  registry: /state/models (current.json pointer, rollback)      |
+              +-----+----------------------+------------------------------------+
+                    | runs/artifacts       | /metrics
+                 MLflow (:5000)      Prometheus (:9090) -> Alertmanager -> Slack
+                                           |
+                                      Grafana (:3000) dashboard "NVDA ... Operations"
+```
+
+Code layout:
+
+| Module | Responsibility |
+|---|---|
+| [config.py](src/nvda/config.py) | environment settings |
+| [policy.py](src/nvda/policy.py) | **frozen** thresholds |
+| [data.py](src/nvda/data.py) | validation, canonical hash, snapshot merge |
+| [features.py](src/nvda/features.py) | causal features and label |
+| [train.py](src/nvda/train.py) | walk-forward selection, gate, MLflow |
+| [registry.py](src/nvda/registry.py) | promote, reject, rollback |
+| [drift.py](src/nvda/drift.py) | drift and bias checks |
+| [agent.py](src/nvda/agent.py) | tool-choosing state machine |
+| [client.py](src/nvda/client.py) | retries |
+| [store.py](src/nvda/store.py) | exactly-once state |
+| [mock_server.py](src/nvda/mock_server.py) | contract mock, for development only |
+
+Agent `state` values reported by `/agent/status`:
+
+| State | Meaning |
+|---|---|
+| `STARTING` | process starting |
+| `OFFLINE_STARTING` / `OFFLINE_READY` | offline mode booting / ready |
+| `REPLAY_STARTING` | replay mode booting |
+| `LISTENING` | polling the instructor API |
+| `WAITING` | session in warm-up phase |
+| `PROCESSING` | handling an OPEN event |
+| `WAITING_NEXT_EVENT` | event decided, waiting for the next one |
+| `CLOSED` | event window closed |
+| `FINISHED` | session over |
+| `API_ERROR` | session poll failed |
+| `SESSION_MISMATCH` | server returned a different session ID |
+
+`last_action` is one of the agent actions: FETCH, VALIDATE, DRIFT_CHECK, RETRAIN_REQUESTED, TRAIN, QUALITY_CHECK, PROMOTE, REJECT, PREDICT, SUBMIT, ABSTAIN, ERROR.
+
+## Evidence (`./evidence`, bind-mounted)
+| File | Contents |
+|---|---|
+| `predictions.jsonl` | every submission attempt, including failures (never the token) |
+| `agent_events.jsonl` | local decision trace |
+| `agent_receipts.jsonl` | central evidence receipts |
+| `raw/` | every received snapshot, exactly as received |
+| `model_manifest.json`, `mlflow_runs.json`, `models/` | lineage |
+| `mock_replay/` | results of the rehearsal against the mock |
+| `slack_alert_*` | proof of Alertmanager delivering to Slack |
+
+## Monitoring
+- **Metrics:** the required `nvda_*` metrics, plus the KS statistic and p-value, rolling Brier for model and baseline, matured-prediction count, model info, and evidence post counts.
+- **Alerts:** data-validation failures, drift detected, submission failures, candidate rejected, app down. All go to Slack.
+- **Webhook handling:** the Slack webhook comes only from `SLACK_WEBHOOK_URL` in `.env`. It is written to a tmpfs file inside the Alertmanager container and never committed.
+
+## Limitations
+- Next-day direction is close to random. Skill over the causal baseline on development data is small: about +0.7% Brier skill in walk-forward and +1.8% on the holdout. Probabilities sit deliberately near the base rate.
+- **No guarantee of returns.** Data can be delayed or malformed, in which case the service abstains with a reason code.
+- Drift detection on 20-bar windows has limited power, and labels mature one day late.
+- See [DECISIONS.md](DECISIONS.md) for the alternatives considered, the risks and the debugging history.
