@@ -1,0 +1,14 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+mlruns/
+mlartifacts/
+state/
+/data/nvda.csv
+all_stocks_5yr*.csv
+evidence/raw/
+*.joblib
+!evidence/models/*.joblib
