@@ -161,3 +161,22 @@ def test_offline_mode_never_calls_network(offline_settings, monkeypatch):
     assert a.state == "OFFLINE_READY"
     assert a.latest_prediction["status"] == "PREDICTED"
     assert a.client is None
+
+
+def test_overlapping_dev_csv_warmup_retrains_and_every_event_accepted(replay):
+    """Regression (found in compose mock rehearsal): dev CSV extends past the replay start.
+    The CSV-trained model must not serve or act as gate incumbent, malformed-event
+    abstentions must not carry a trained_through after as_of, and every event is accepted."""
+    m, s = replay("malformed", events=9)
+    a = Agent(s)
+    a.start_common()
+    first_cutoff = a.registry.current()["trained_through"]
+    run_events(a, m, 9)
+    assert first_cutoff > m.bars_data[450]["date"]           # bootstrap model saw "future" bars
+    assert a.registry.current()["trained_through"] <= m.bars_data[449]["date"]
+    assert len(m.predictions) == 9                            # no 422s
+    for rec in m.predictions.values():
+        p = rec["payload"]
+        assert p["trained_through"] is None or p["trained_through"] <= p["as_of"]
+    codes = {r["payload"]["event_id"]: r["payload"]["reason_code"] for r in m.predictions.values()}
+    assert codes["evt-0002"] == "INVALID_DATA" and codes["evt-0006"] == "INVALID_DATA"

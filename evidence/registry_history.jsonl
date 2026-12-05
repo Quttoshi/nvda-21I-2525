@@ -1,0 +1,2 @@
+{"action": "PROMOTE", "model_sha256": "f3e68a3b8cdfbe29ef58aea85685d2e9ee5b657c3eba9bd3c633a95032c6828a", "model_version": "nvda-v1", "previous_version": null, "promoted_at": "2026-12-05T06:38:24Z", "reason": "gate passed; trigger=bootstrap", "trained_through": "2018-02-07"}
+{"action": "PROMOTE", "model_sha256": "f3e68a3b8cdfbe29ef58aea85685d2e9ee5b657c3eba9bd3c633a95032c6828a", "model_version": "nvda-v2", "previous_version": "nvda-v1", "promoted_at": "2026-12-05T06:38:31Z", "reason": "gate passed; trigger=manual_make_train", "trained_through": "2018-02-07"}

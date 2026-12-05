@@ -192,6 +192,10 @@ def train_and_gate(df: pd.DataFrame, registry: Registry, *, trigger: str, data_v
 
     incumbent_brier, incumbent_version = None, None
     cur = registry.load_current()
+    if cur is not None and as_of is not None and (cur[1].get("trained_through") or "") > as_of:
+        # The serving model has seen data after as_of: it cannot serve this replay and
+        # comparing on the holdout would be in-sample, so it is not a valid incumbent.
+        cur = None
     if cur is not None:
         inc_model, inc_man = cur
         incumbent_version = inc_man["model_version"]

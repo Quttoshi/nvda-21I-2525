@@ -205,6 +205,8 @@ class Agent:
         with self._retrain_lock:
             cur = self.registry.current()
             cutoff = cur.get("trained_through") if cur else None
+            if cutoff and cutoff > as_of:
+                cutoff = None  # serving model is ineligible for this replay; no new-label requirement
             self.trace(event_id, "TRAIN", "STARTED", {"trigger_evidence_id": trigger_evidence,
                                                       "as_of": as_of, "previous_label_cutoff": cutoff})
             try:
@@ -260,6 +262,11 @@ class Agent:
         except Exception as exc:
             log.error("model load failed: %s", exc)
         base = {"model_version": None, "model_sha256": None, "trained_through": None}
+        if loaded and (loaded[1].get("trained_through") or "") > as_of:
+            loaded = None  # model saw data after as_of: unusable (and its fields must not be sent)
+            cutoff_violation = True
+        else:
+            cutoff_violation = False
         if loaded:
             model, man = loaded
             base = {"model_version": man["model_version"], "model_sha256": man["model_sha256"],
@@ -275,10 +282,8 @@ class Agent:
         if data_sha is None:
             return abstain("INVALID_DATA", {"snapshot_not_serializable": True})
         if not loaded:
-            return abstain("MODEL_UNAVAILABLE", {"reason": "no serving model"})
-        if (base["trained_through"] or "") > as_of:
-            base = {"model_version": None, "model_sha256": None, "trained_through": None}
-            return abstain("MODEL_UNAVAILABLE", {"reason": "model cutoff after as_of"})
+            return abstain("MODEL_UNAVAILABLE", {"reason": "model cutoff after as_of" if cutoff_violation
+                                                 else "no serving model"})
         hist = valid[valid["date"] <= as_of]
         row = latest_row(hist)
         if row is None:

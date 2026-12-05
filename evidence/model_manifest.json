@@ -1,0 +1,57 @@
+{
+  "model_version": "nvda-v2",
+  "model_path": "/state/models/nvda-v2/model.joblib",
+  "model_sha256": "f3e68a3b8cdfbe29ef58aea85685d2e9ee5b657c3eba9bd3c633a95032c6828a",
+  "family": "logreg",
+  "alpha": 0.25,
+  "trained_through": "2018-02-07",
+  "train_rows": 1209,
+  "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
+  "data_version": "sha256:6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
+  "dvc": {
+    "file": "data/nvda.csv.dvc",
+    "md5": "6d0c9f15152f6b2822c02336bc239305",
+    "git_tags": [
+      "data-v1",
+      "data-v2"
+    ],
+    "remote": "dvc_store (packaged in repository)"
+  },
+  "mlflow_run_id": "c7175d06f03f4361bb46a3bfd6cc94e7",
+  "validation_metrics": {
+    "walk_forward": {
+      "alpha": 0.25,
+      "family": "logreg",
+      "n_splits": 5,
+      "oof": {
+        "accuracy": 0.5313432835820896,
+        "balanced_accuracy": 0.49319752375467896,
+        "baseline_brier": 0.25136954118297405,
+        "brier": 0.2496230311598418,
+        "brier_skill": 0.006947977924902871,
+        "coverage": 1.0,
+        "n": 1005,
+        "up_rate": 0.5492537313432836
+      }
+    },
+    "holdout": {
+      "accuracy": 0.5666666666666667,
+      "balanced_accuracy": 0.5,
+      "baseline_brier": 0.2497546296296297,
+      "brier": 0.245249726426788,
+      "brier_skill": 0.018037316103097556,
+      "coverage": 1.0,
+      "n": 60,
+      "probs_valid": true,
+      "up_rate": 0.5666666666666667
+    }
+  },
+  "promotion": {
+    "model_sha256": "f3e68a3b8cdfbe29ef58aea85685d2e9ee5b657c3eba9bd3c633a95032c6828a",
+    "model_version": "nvda-v2",
+    "previous_version": "nvda-v1",
+    "promoted_at": "2026-12-05T06:38:31Z",
+    "reason": "gate passed; trigger=manual_make_train",
+    "trained_through": "2018-02-07"
+  }
+}
