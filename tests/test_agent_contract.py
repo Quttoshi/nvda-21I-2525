@@ -180,3 +180,22 @@ def test_overlapping_dev_csv_warmup_retrains_and_every_event_accepted(replay):
         assert p["trained_through"] is None or p["trained_through"] <= p["as_of"]
     codes = {r["payload"]["event_id"]: r["payload"]["reason_code"] for r in m.predictions.values()}
     assert codes["evt-0002"] == "INVALID_DATA" and codes["evt-0006"] == "INVALID_DATA"
+
+
+def test_evidence_from_placeholder_session_is_never_sent(replay):
+    """Agent first runs with placeholder credentials, then the instructor sets the real
+    session: evidence queued under the placeholder session must not be posted."""
+    from dataclasses import replace
+    m, s = replay("clean", events=1)
+    placeholder = replace(s, session_id="REPLACE_WITH_SESSION_ID",
+                          market_api_url="https://replace-with-instructor-url.invalid")
+    a = Agent(placeholder)
+    a.poll_once()                                   # transport error -> ERROR evidence queued
+    assert a.state == "API_ERROR"
+    b = Agent(s)                                    # restarted with real credentials
+    b.start_common()
+    run_events(b, m, 1)
+    while b.deliver_evidence_once():
+        pass
+    assert all(e["payload"]["session_id"] == "s-1" for e in m.evidence.values())
+    assert len(m.predictions) == 1

@@ -30,6 +30,23 @@ The dataset is versioned with DVC, using a remote packaged inside the repo at `d
 - If `data/nvda.csv` is missing, the container restores it from the packaged cache on its own.
 - Snapshot v1 (`data-v1`, through 2017-06-30) and snapshot v2 (`data-v2`, full history) are git tags.
 
+## Hosted live-replay deployment (Azure VM)
+The service runs on an always-on Azure VM (Ubuntu 24.04, 2 vCPU / 4 GB) with the same `docker compose` stack:
+
+| What | URL |
+|---|---|
+| Student API | `http://<VM_IP>:8000` (`/health`, `/ready`, `/prediction/latest`, `/agent/status`, `/metrics`) |
+| Grafana dashboard (anonymous, read-only) | `http://<VM_IP>:3000/d/nvda-ops` |
+
+- **Setup on a fresh VM:** `curl -fsSL https://raw.githubusercontent.com/Quttoshi/nvda-21I-2525/main/scripts/vm_setup.sh | bash`
+- **Placeholders:** `.env` on the VM starts with `MARKET_API_URL`, `MARKET_API_TOKEN` and `SESSION_ID` set to `REPLACE_*` values.
+- **While the placeholders are set:**
+  - `/health` and `/ready` return 200 with the serving model
+  - `/agent/status` reports `state: API_ERROR`, because the placeholder URL can't be reached
+  - the agent keeps polling
+- **To start the replay:** replace the three values in `.env` and run `docker compose up -d`. This recreates the app with the new settings, and the listener starts on its own. Don't use `restart`: it doesn't re-read `.env`.
+- **Exposed ports:** only 22, 8000 and 3000 are open in the Azure network security group. MLflow, Prometheus and Alertmanager stay private; reach them over an SSH tunnel, e.g. `ssh -L 5000:localhost:5000 azureuser@<VM_IP>`.
+
 ## Architecture
 ```
               +-------------------- app container (:8000) ---------------------+
@@ -76,7 +93,7 @@ Agent `state` values reported by `/agent/status`:
 | `WAITING_NEXT_EVENT` | event decided, waiting for the next one |
 | `CLOSED` | event window closed |
 | `FINISHED` | session over |
-| `API_ERROR` | session poll failed |
+| `API_ERROR` | session poll failed (expected while the instructor API placeholders are still set) |
 | `SESSION_MISMATCH` | server returned a different session ID |
 
 `last_action` is one of the agent actions: FETCH, VALIDATE, DRIFT_CHECK, RETRAIN_REQUESTED, TRAIN, QUALITY_CHECK, PROMOTE, REJECT, PREDICT, SUBMIT, ABSTAIN, ERROR.

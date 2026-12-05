@@ -515,6 +515,11 @@ class Agent:
             return 0
         sent = 0
         for evid, payload in self.store.pending_evidence():
+            if payload.get("session_id") != self.s.session_id:
+                # queued under a previous configuration (e.g. placeholder credentials before
+                # the instructor supplied the real session): never send it to another session
+                self.store.mark_evidence(evid, "SKIPPED_OTHER_SESSION", None)
+                continue
             resp = self.client.post("/v1/agent-events", payload)
             ok = resp.status in (200, 201)
             self.ev.agent_receipt(payload, resp.status, resp.body if ok else None, resp.error)
