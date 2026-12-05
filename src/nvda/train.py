@@ -99,14 +99,25 @@ def quality_gate(cand: dict[str, Any], incumbent_brier: float | None, train_rows
 
 
 # ---------------------------------------------------------------- mlflow
-def _mlflow_uri(uri: str | None, state_path: Path) -> str:
+def _mlflow_uri(uri: str | None, state_path: Path, wait_seconds: float = 60.0) -> str:
+    """Use the tracking server if it becomes reachable within wait_seconds (it may still be
+    starting when the app boots); otherwise fall back to a local file store so telemetry
+    never blocks training."""
     if uri:
-        try:
-            import requests
-            requests.get(uri.rstrip("/") + "/health", timeout=3).raise_for_status()
-            return uri
-        except Exception as exc:  # server down: never block training on telemetry
-            log.warning("MLflow server %s unreachable (%s); using local file store", uri, exc)
+        import time
+
+        import requests
+        deadline, last = time.time() + wait_seconds, None
+        while True:
+            try:
+                requests.get(uri.rstrip("/") + "/health", timeout=3).raise_for_status()
+                return uri
+            except Exception as exc:
+                last = exc
+            if time.time() >= deadline:
+                break
+            time.sleep(3)
+        log.warning("MLflow server %s unreachable (%s); using local file store", uri, last)
     return (state_path / "mlruns").resolve().as_uri()
 
 
