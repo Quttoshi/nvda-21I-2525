@@ -2,3 +2,5 @@
 *.png binary
 *.jpg binary
 *.joblib binary
+dvc_store/** -text
+*.csv -text
